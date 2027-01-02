@@ -1,0 +1,15 @@
+# The development database. The API and the website run directly on your computer.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: casecracker
+      POSTGRES_PASSWORD: casecracker
+      POSTGRES_DB: casecracker
+    ports: ["127.0.0.1:5432:5432"]
+    volumes: ["db:/var/lib/postgresql/data"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "casecracker"]
+      interval: 5s
+volumes:
+  db:
