@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from .config import get_settings
 from .db import get_db
-from .routers import attempts, auth, cases
+from .routers import attempts, auth, cases, progress
 from .services.datalab import DataLabError
 
 logging.basicConfig(level=logging.INFO)
@@ -30,5 +30,5 @@ def health(db: Session = Depends(get_db)):
     return {"status": "ok"}
 
 
-for module in (auth, cases, attempts):
+for module in (auth, cases, attempts, progress):
     app.include_router(module.router, prefix="/api")

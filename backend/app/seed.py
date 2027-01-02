@@ -12,17 +12,18 @@ from sqlalchemy.orm import Session
 from .config import get_settings
 from .content import all_cases
 from .db import SessionLocal
-from .models import Case, Challenge, Dataset, DecisionOption, Evidence, SimulationRule, User
+from .models import Achievement, Case, Challenge, Dataset, DecisionOption, Evidence, SimulationRule, User
 from .security import hash_password
 from .services.case_check import check_case
 from .services.evaluation import DEFAULT_WEIGHTS
+from .services.gamification import ACHIEVEMENTS
 
 log = logging.getLogger("casecracker.seed")
 
 
 def add_case(db: Session, content: dict) -> Case:
     """Save one case and publish it, if it passes every check."""
-    fields = ("title", "domain", "difficulty", "scenario", "problem_statement", "baseline")
+    fields = ("title", "domain", "difficulty", "scenario", "problem_statement", "baseline", "story")
     case = Case(**{f: content[f] for f in fields}, rubric={"weights": DEFAULT_WEIGHTS} | content["rubric"],
                 is_published=False)
     case.datasets = [Dataset(**d) for d in content["datasets"]]
@@ -44,11 +45,21 @@ def add_case(db: Session, content: dict) -> Case:
 
 
 def seed_cases(db: Session) -> None:
-    existing = set(db.scalars(select(Case.title)))
+    existing = {c.title: c for c in db.scalars(select(Case).order_by(Case.version))}
     for content in all_cases():
-        if content["title"] not in existing:
+        case = existing.get(content["title"])
+        if case is None:
             add_case(db, content)
             log.info("Added case: %s", content["title"])
+        elif not case.story:  # loaded before cases had a story; the story does not affect scores
+            case.story = content["story"]
+    db.commit()
+
+
+def seed_achievements(db: Session) -> None:
+    existing = set(db.scalars(select(Achievement.code)))
+    db.add_all(Achievement(code=code, name=name, description=description, criteria=criteria)
+               for code, name, description, criteria in ACHIEVEMENTS if code not in existing)
     db.commit()
 
 
@@ -73,4 +84,5 @@ if __name__ == "__main__":
         # One seeder at a time, when several instances start together.
         session.execute(select(func.pg_advisory_lock(724001)))
         seed_cases(session)
+        seed_achievements(session)
         seed_admin(session)

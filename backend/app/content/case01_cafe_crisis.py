@@ -67,6 +67,20 @@ The owner, Meera, expected a good half year. Instead the accountant's June state
 You have the café's sales, overheads and footfall for January to June 2026, along with a folder of notices and memos.
 """.strip(),
     "problem_statement": "Monthly profit is falling even though more customers visit every month.",
+    "story": {
+        "client": "Meera",
+        "client_role": "Owner, Bean Street Café",
+        "opening": "You should see the queue at lunch. I hired a cousin to help carry the trays! So please explain to me why "
+                   "my accountant looks like somebody died. We are busier than ever. Where is the money?",
+        "endings": {
+            "good": "The accountant smiled at me today. I did not know he could. We still have the queue, and now there is "
+                    "something left in the till at closing time. Your first coffee here is free, at full price for everybody else.",
+            "mixed": "It is better, thank you, and I can pay the supplier without closing my eyes. But we are not where you "
+                     "said we could be. Is there something in those numbers we both walked past?",
+            "poor": "We did everything in your plan, and July looks just like June. I think we fixed something that was not "
+                    "broken. Could you go through the bills again, one at a time?",
+        },
+    },
     "datasets": [
         dataset("Daily sales", [
             col("date", "Date", "date"), col("month", "Month", "text"), col("item", "Item", "text"),
@@ -118,7 +132,7 @@ Rent has not changed. Salaries rose slightly in April. I would look first at wha
 "It's packed. Most people now ask for the discount before they order. Regulars who used to pay full price for a coffee get it too.
 
 Cappuccinos and brownies fly out. Fewer people buy the plain filter coffee, which is a pity, because it costs us almost nothing to make."
-"""),
+""", key=True),
         evidence("Customer comment cards", "Survey", """
 A summary of 64 cards collected in June.
 

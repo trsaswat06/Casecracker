@@ -2,7 +2,7 @@
 
 from importlib import import_module
 
-CASE_MODULES = ["case01_cafe_crisis"]
+CASE_MODULES = ["case01_cafe_crisis", "case02_marketing_mystery"]
 
 
 def all_cases() -> list[dict]:

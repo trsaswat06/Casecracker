@@ -16,7 +16,7 @@ from app.db import SessionLocal, engine
 from app.main import app
 from app.models import Case, User
 from app.security import hash_password
-from app.seed import seed_cases
+from app.seed import seed_achievements, seed_cases
 
 PASSWORD = "detective1"
 
@@ -30,6 +30,7 @@ def database():
     command.upgrade(Config("alembic.ini"), "head")
     with SessionLocal() as session:
         seed_cases(session)
+        seed_achievements(session)
 
 
 @pytest.fixture(autouse=True)

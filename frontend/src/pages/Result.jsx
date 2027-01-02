@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { ApiError, get, post } from "../api";
+import { ClientMessage, LevelBar, Stamp } from "../components/Game";
 import Outcome from "../components/Outcome";
 import { Alert, Await, Button, Panel } from "../components/ui";
 import { day, DIRECTION, number } from "../format";
@@ -62,6 +63,9 @@ function Report({ result }) {
     }
   }
 
+  const progress = useLoad(() => get("/progress"), []);
+  const solved = result.ending?.mood === "good";
+
   return (
     <div className="space-y-6">
       <Panel className="flex flex-wrap items-center gap-x-10 gap-y-4">
@@ -70,7 +74,9 @@ function Report({ result }) {
           <span className="text-2xl text-muted"> / 100</span>
         </p>
         <div className="flex-1">
-          <h1 className="text-2xl">{result.case.title}</h1>
+          <h1 className="text-2xl">
+            {result.case.title} {solved && <Stamp className="ml-2 align-middle">Solved</Stamp>}
+          </h1>
           <p className="text-muted">{result.case.domain}, submitted {day(result.submitted_at)}</p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
@@ -78,6 +84,30 @@ function Report({ result }) {
           <Link to="/cases" className="font-semibold text-brand underline underline-offset-4">Back to cases</Link>
         </div>
         {error && <Alert>{error}</Alert>}
+      </Panel>
+      {result.ending && (
+        <ClientMessage client={result.ending.client} role={result.ending.client_role}>{result.ending.text}</ClientMessage>
+      )}
+      <Panel className="grid gap-x-10 gap-y-6 md:grid-cols-2">
+        <div>
+          <p className="mb-3">
+            <strong className="font-display text-3xl">+{result.xp_awarded} XP</strong>
+            {result.xp_awarded === 0 && (
+              <span className="block text-sm text-muted">A repeat attempt earns XP only when it beats your best score.</span>
+            )}
+          </p>
+          {progress.data && <LevelBar progress={progress.data} />}
+        </div>
+        <div>
+          <h2 className="text-lg">{result.new_badges.length ? "New badges" : "No new badge this time"}</h2>
+          <ul className="mt-2 space-y-2">
+            {result.new_badges.map((b) => (
+              <li key={b.code}>
+                <strong>{b.name}</strong>. {b.description}
+              </li>
+            ))}
+          </ul>
+        </div>
       </Panel>
       <Panel>
         <h2 className="mb-3 text-xl">Score and feedback</h2>

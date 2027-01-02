@@ -6,6 +6,8 @@ Additions to the SRS schema, and why:
   title is unique per version, and only one version of a title is published.
 - simulation rules, rubric etc. refer to decision options by label, which is
   unique inside a case, so that a copied case keeps working.
+- cases.story and case_attempts.review: the client's messages and the partner
+  review, which the SRS does not describe.
 - login_failures: login is limited to 5 failures per 15 minutes (NFR-01), and
   the count has to be shared by all API instances (NFR-05).
 """
@@ -30,6 +32,9 @@ def fk(target: str, ondelete: str, **kwargs) -> Mapped[int]:
     return mapped_column(ForeignKey(target, ondelete=ondelete), **kwargs)
 
 
+XP_PER_LEVEL = 250
+
+
 class User(Base):
     __tablename__ = "users"
     __table_args__ = (
@@ -48,7 +53,7 @@ class User(Base):
 
     @property
     def level(self) -> int:
-        return 1 + self.xp // 250
+        return 1 + self.xp // XP_PER_LEVEL
 
 
 class LoginFailure(Base):
@@ -77,6 +82,8 @@ class Case(Base):
     baseline: Mapped[dict] = mapped_column(JSONB, default=dict)
     rubric: Mapped[dict] = mapped_column(JSONB, default=dict)
     is_published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+    # {client, client_role, opening, endings: {good, mixed, poor}}
+    story: Mapped[dict] = mapped_column(JSONB, default=dict, server_default="{}")
 
     datasets: Mapped[list["Dataset"]] = relationship(
         order_by="Dataset.id", cascade="all, delete-orphan", passive_deletes=True)
@@ -175,6 +182,8 @@ class CaseAttempt(Base):
     outcome: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     final_score: Mapped[float | None] = mapped_column(Float, nullable=True)
     xp_awarded: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
+    # The latest partner review of the answers: {used, open}
+    review: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), nullable=True)
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
     submitted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 

@@ -54,7 +54,7 @@ export default function Outcome({ metrics, objectives, outcome }) {
               )}
             </div>
             {target !== undefined && (
-              <p className="mt-1 text-sm">{met ? "Target met" : `Short of the target by ${number(Math.abs(target - after), m.unit)}`}</p>
+              <p className="mt-1 text-sm">{met ? "Target met" : `${m.better === "up" ? "Short of" : "Over"} the target by ${number(Math.abs(target - after), m.unit)}`}</p>
             )}
           </div>
         );

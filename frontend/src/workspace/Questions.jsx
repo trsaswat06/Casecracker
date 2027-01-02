@@ -2,6 +2,7 @@ import { useState } from "react";
 
 import { del, put } from "../api";
 import { Button, inputClass, Panel } from "../components/ui";
+import PartnerReview from "./PartnerReview";
 
 /** "1,23,456.5", "₹200" and "12%" are all fine to type. Returns null when it is not a number. */
 export function parseNumber(text) {
@@ -111,7 +112,7 @@ function Question({ index, item, attemptId, value, onSaved, onOpenData, datasetN
   );
 }
 
-export default function Questions({ attempt, onSaved, onOpenData }) {
+export default function Questions({ attempt, onSaved, onOpenData, onReviewed }) {
   const names = Object.fromEntries(attempt.datasets.map((d) => [d.id, d.name]));
   return (
     <div className="space-y-4">
@@ -131,6 +132,7 @@ export default function Questions({ attempt, onSaved, onOpenData }) {
           onOpenData={onOpenData}
         />
       ))}
+      <PartnerReview attempt={attempt} onReviewed={onReviewed} />
     </div>
   );
 }
