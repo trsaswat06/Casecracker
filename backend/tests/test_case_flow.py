@@ -147,7 +147,7 @@ def test_a_poor_attempt_scores_part_by_part(student, attempt, cafe):
         expected_impact={"profit": "UP", "demand": "UP"})).json()
     marks = {b["criterion"]: b["marks"] for b in result["breakdown"]}
     assert marks["PROBLEM"] == 0 and marks["ACCURACY"] == 0
-    assert marks["INTERPRETATION"] == 5       # (2 - 0.5) of 3 key items, out of 10
+    assert marks["INTERPRETATION"] == 3.75    # (2 - 0.5) of 4 key items, out of 10
     assert marks["RECOMMENDATION"] == 2.5     # profit direction right, visitors wrong
     assert 0 < marks["OUTCOME"] < 1
     assert result["final_score"] == pytest.approx(sum(marks.values()))

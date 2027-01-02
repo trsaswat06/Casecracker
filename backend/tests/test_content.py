@@ -77,3 +77,39 @@ def test_cafe_answers_match_the_data():
     overheads = data["Monthly overheads"]
     assert overheads[overheads.cost_type == "Rent"].amount.nunique() == 1
     assert visits.bills["Jun"] > visits.bills["Jan"]
+
+
+def test_marketing_answers_match_the_data():
+    title = "Marketing Mystery"
+    data = frames(title)
+    ads, funnel, audience = data["Channel performance"], data["Website funnel"], data["June audience"]
+    month = ads.groupby("month")[["spend", "impressions", "clicks", "orders"]].sum()
+    assert month.spend["Jun"] > 2 * month.spend["Apr"] and month.orders["Jun"] < month.orders["Apr"]
+    assert month.clicks["Jun"] > month.clicks["Apr"] and month.impressions["Jun"] > month.impressions["Apr"]
+
+    june = ads[ads.month == "Jun"].groupby("channel")[["spend", "clicks", "orders"]].sum()
+    per_order = june.spend / june.orders
+    assert answer_text(title, "Which channel") == per_order.idxmin()
+    assert per_order["Search ads"] < per_order["Video ads"]
+
+    # The landing page is where mobile visitors are lost, and desktop did not change.
+    steps = ["visits", "product_views", "carts", "checkouts", "orders"]
+    counts = funnel.groupby(["device", "month"])[steps].sum()
+    left = 1 - counts[steps[1:]].to_numpy() / counts[steps[:-1]].to_numpy()
+    left = {key: row for key, row in zip(counts.index, left)}
+    mobile = left["Mobile", "Jun"] - left["Mobile", "Apr"]
+    assert mobile.argmax() == 0 and mobile[0] > 0.25 and sorted(mobile)[-2] < 0.08
+    assert abs(left["Desktop", "Jun"][0] - left["Desktop", "Apr"][0]) < 0.02
+
+    # The three datasets describe the same clicks and orders.
+    assert counts.visits.groupby("month").sum().equals(month.clicks.rename("visits"))
+    assert (audience.groupby("channel")[["clicks", "orders"]].sum() == june[["clicks", "orders"]]).all().all()
+    video = audience[audience.channel == "Video ads"].set_index("age_group")
+    assert video.clicks["18 to 24"] > 0.6 * video.clicks.sum() and video.orders["18 to 24"] < 0.25 * video.orders.sum()
+
+
+@pytest.mark.parametrize("title", CASES)
+def test_case_has_a_client_and_three_endings(title):
+    story = CASES[title]["story"]
+    assert story["client"] and story["client_role"] and story["opening"]
+    assert set(story["endings"]) == {"good", "mixed", "poor"}

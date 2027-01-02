@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { get, post } from "../api";
-import { Alert, Await, Button, Difficulty, Field } from "../components/ui";
+import { Badges, LevelBar, Stamp } from "../components/Game";
+import { Alert, Await, Button, Difficulty, Field, Panel } from "../components/ui";
 import { DIFFICULTY, number } from "../format";
 import { useLoad } from "../useLoad";
 
@@ -18,7 +19,10 @@ function CaseCard({ item, busy, onOpen }) {
         {item.domain}
       </div>
       <article className="flex flex-1 flex-col gap-3 rounded-lg rounded-tl-none border border-line bg-surface p-5">
-        <h2 className="text-xl">{item.title}</h2>
+        <div className="flex items-start justify-between gap-3">
+          <h2 className="text-xl">{item.title}</h2>
+          {item.best_score !== null && <Stamp className="shrink-0">Closed</Stamp>}
+        </div>
         <p className="flex-1 text-muted">{item.problem_statement}</p>
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <Difficulty level={item.difficulty} />
@@ -42,6 +46,7 @@ function CaseCard({ item, busy, onOpen }) {
 
 export default function Library() {
   const cases = useLoad(() => get("/cases"), []);
+  const progress = useLoad(() => get("/progress"), []);
   const [filters, setFilters] = useState(EMPTY);
   const [opening, setOpening] = useState(null);
   const [error, setError] = useState(null);
@@ -62,9 +67,16 @@ export default function Library() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl">Case library</h1>
-        <p className="mt-1 text-muted">Pick a business in trouble and find out what went wrong.</p>
+      <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-4">
+        <div>
+          <h1 className="text-3xl">Case library</h1>
+          <p className="mt-1 text-muted">Pick a business in trouble and find out what went wrong.</p>
+        </div>
+        {progress.data && (
+          <div className="w-full sm:w-72">
+            <LevelBar progress={progress.data} />
+          </div>
+        )}
       </div>
       {error && <Alert>{error}</Alert>}
       <Await load={cases} what="Loading cases">
@@ -116,6 +128,11 @@ export default function Library() {
           );
         }}
       </Await>
+      {progress.data && (
+        <Panel>
+          <Badges badges={progress.data.badges} />
+        </Panel>
+      )}
     </div>
   );
 }

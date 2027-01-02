@@ -2,11 +2,13 @@ import { useEffect, useRef, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 
 import { get } from "../api";
+import { ClientMessage } from "../components/Game";
 import { Await, CaseText, Difficulty, Panel } from "../components/ui";
 import { useLoad } from "../useLoad";
 import DataLab from "../workspace/DataLab";
 import Decisions from "../workspace/Decisions";
 import Evidence from "../workspace/Evidence";
+import NextStep from "../workspace/NextStep";
 import Questions from "../workspace/Questions";
 import Recommend from "../workspace/Recommend";
 import { useDraft } from "../workspace/useDraft";
@@ -81,8 +83,14 @@ function Open({ attempt, step, setAttempt }) {
           decisions: attempt.decision.outcome ? "simulated" : "",
         }}
       />
+      <NextStep attempt={attempt} draft={draft} step={step} go={go} />
       {step === "brief" && (
         <Panel className="space-y-6">
+          {brief.story.opening && (
+            <ClientMessage client={brief.story.client} role={brief.story.client_role}>
+              {brief.story.opening}
+            </ClientMessage>
+          )}
           <div>
             <h2 className="mb-2 text-xl">The situation</h2>
             <CaseText text={brief.scenario} />
@@ -92,9 +100,9 @@ function Open({ attempt, step, setAttempt }) {
             <p className="max-w-[60ch] text-lg leading-relaxed font-semibold">{brief.problem_statement}</p>
           </div>
           <div className="max-w-[68ch]">
-            <h2 className="mb-2 text-xl">How to work the case</h2>
+            <h2 className="mb-2 text-xl">Your job</h2>
             <p className="leading-relaxed">
-              Read the{" "}
+              You are the junior consultant on this case. Read the{" "}
               <Link className="font-semibold text-brand underline underline-offset-4" to={`/attempts/${attempt.id}/evidence`}>
                 evidence
               </Link>{" "}
@@ -120,6 +128,7 @@ function Open({ attempt, step, setAttempt }) {
               return { ...a, answers };
             })
           }
+          onReviewed={(review) => setAttempt((a) => ({ ...a, review }))}
           onOpenData={(id) => {
             setLabDataset(id);
             go("data");

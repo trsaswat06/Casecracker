@@ -12,7 +12,8 @@ from ..models import Answer, AttemptDecision, User
 from ..security import require_student
 from ..services import answers, datalab, simulator
 from ..services.attempts import (
-    UNPROCESSABLE, attempt_out, evaluate_attempt, open_attempt, own_attempt, result_out, store_recommendation,
+    UNPROCESSABLE, attempt_out, evaluate_attempt, open_attempt, own_attempt, result_out, review_answers,
+    store_recommendation,
 )
 
 router = APIRouter(prefix="/attempts", tags=["Case Workspace"])
@@ -51,6 +52,12 @@ def clear_answer(attempt_id: int, challenge_id: int, user: User = Depends(requir
     db.commit()
 
 
+@router.post("/{attempt_id}/review")
+def partner_review(attempt_id: int, user: User = Depends(require_student), db: Session = Depends(get_db)):
+    """Say how many answers need another look, without saying which."""
+    return review_answers(db, open_attempt(db, attempt_id, user))
+
+
 # --- Decision Simulator -----------------------------------------------------
 
 @router.post("/{attempt_id}/simulate")
@@ -84,7 +91,7 @@ def submit(attempt_id: int, body: schemas.Recommend, user: User = Depends(requir
     attempt = own_attempt(db, attempt_id, user, lock=True)
     if attempt.status == "IN_PROGRESS":
         store_recommendation(db, attempt, body)
-    return result_out(evaluate_attempt(db, attempt_id, user))
+    return result_out(db, evaluate_attempt(db, attempt_id, user))
 
 
 @router.get("/{attempt_id}/result")
@@ -94,7 +101,7 @@ def result(attempt_id: int, user: User = Depends(require_student), db: Session =
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt has not been submitted yet.")
     if attempt.status == "SUBMITTED":  # an earlier evaluation failed, so try again
         attempt = evaluate_attempt(db, attempt_id, user)
-    return result_out(attempt)
+    return result_out(db, attempt)
 
 
 # --- Interactive Data Lab ---------------------------------------------------

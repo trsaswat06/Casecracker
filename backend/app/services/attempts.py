@@ -7,12 +7,13 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from ..models import CaseAttempt, Recommendation, ScoreBreakdown, User
-from . import evaluation, simulator
+from ..models import Achievement, CaseAttempt, Recommendation, ScoreBreakdown, User, UserAchievement
+from . import answers, evaluation, gamification, simulator
 from .case_check import dataset_loader
 
 log = logging.getLogger(__name__)
 UNPROCESSABLE = 422
+MAX_REVIEWS = 2
 
 
 def own_attempt(db: Session, attempt_id: int, user: User, lock: bool = False) -> CaseAttempt:
@@ -50,7 +51,9 @@ def attempt_out(attempt: CaseAttempt) -> dict:
     return {
         "id": attempt.id, "status": attempt.status, "started_at": attempt.started_at,
         "case": {"id": case.id, "title": case.title, "domain": case.domain, "difficulty": case.difficulty,
-                 "scenario": case.scenario, "problem_statement": case.problem_statement},
+                 "scenario": case.scenario, "problem_statement": case.problem_statement,
+                 "story": {k: case.story.get(k, "") for k in ("client", "client_role", "opening")}},
+        "review": {"used": 0, "open": None} | (attempt.review or {}) | {"limit": MAX_REVIEWS},
         "evidence": [{"id": e.id, "title": e.title, "type": e.type, "content": e.content} for e in case.evidence],
         "datasets": [{"id": d.id, "name": d.name, "columns": d.columns_schema} for d in case.datasets],
         "challenges": [{"id": c.id, "dataset_id": c.dataset_id, "type": c.type, "category": c.category,
@@ -72,6 +75,36 @@ def attempt_out(attempt: CaseAttempt) -> dict:
             for part in ("problem", "root_cause")
         },
     }
+
+
+def review_answers(db: Session, attempt: CaseAttempt) -> dict:
+    """The partner review: how many answers are not fully right, but never which ones.
+
+    It needs every answer and can be used twice, so that it cannot be used to test guesses.
+    """
+    given = {a.challenge_id: a.response["value"] for a in attempt.answers}
+    used = (attempt.review or {}).get("used", 0)
+    if used >= MAX_REVIEWS:
+        raise HTTPException(status.HTTP_409_CONFLICT, "You have used every partner review for this attempt.")
+    if any(c.id not in given for c in attempt.case.challenges):
+        raise HTTPException(UNPROCESSABLE, "Answer every question before you ask for a review.")
+    load = dataset_loader(attempt.case)
+    wrong = sum(answers.mark(c, given[c.id], load) < c.marks for c in attempt.case.challenges)
+    attempt.review = {"used": used + 1, "open": wrong}
+    db.commit()
+    return attempt.review | {"limit": MAX_REVIEWS}
+
+
+def ending(attempt: CaseAttempt) -> dict | None:
+    """The client's reply. It follows the simulated result and whether the root cause was found."""
+    story, rubric = attempt.case.story, attempt.case.rubric
+    if not story.get("endings"):
+        return None
+    reached = simulator.weighted_attainment(rubric["objectives"], attempt.outcome)
+    found = attempt.recommendation.root_cause_choice in rubric["root_cause"]["accepted"]
+    mood = "good" if reached >= 0.9 and found else "poor" if reached < 0.4 else "mixed"
+    return {"mood": mood, "client": story["client"], "client_role": story["client_role"],
+            "text": story["endings"][mood]}
 
 
 def store_recommendation(db: Session, attempt: CaseAttempt, body) -> None:
@@ -120,7 +153,9 @@ def evaluate_attempt(db: Session, attempt_id: int, user: User) -> CaseAttempt:
                                             feedback=c.feedback) for c in criteria]
         attempt.final_score = round(sum(c.marks for c in criteria), 2)
         attempt.status = "EVALUATED"
+        gamification.reward(db, attempt, user)
         db.commit()
+        db.refresh(user)
     except Exception:
         db.rollback()
         log.exception("Evaluation of attempt %s failed", attempt_id)
@@ -128,7 +163,7 @@ def evaluate_attempt(db: Session, attempt_id: int, user: User) -> CaseAttempt:
     return attempt
 
 
-def result_out(attempt: CaseAttempt) -> dict:
+def result_out(db: Session, attempt: CaseAttempt) -> dict:
     case = attempt.case
     base = {"id": attempt.id, "status": attempt.status, "submitted_at": attempt.submitted_at,
             "case": {"id": case.id, "title": case.title, "domain": case.domain, "difficulty": case.difficulty}}
@@ -140,6 +175,12 @@ def result_out(attempt: CaseAttempt) -> dict:
     cited = set(recommendation.evidence_ids)
     return base | {
         "final_score": attempt.final_score,
+        "xp_awarded": attempt.xp_awarded,
+        "new_badges": [{"code": b.code, "name": b.name, "description": b.description} for b in db.scalars(
+            select(Achievement).join(UserAchievement).where(
+                UserAchievement.user_id == attempt.user_id, UserAchievement.awarded_at == attempt.submitted_at)
+            .order_by(Achievement.id))],
+        "ending": ending(attempt),
         "breakdown": [{"criterion": b.criterion, "name": evaluation.CRITERIA[b.criterion][0], "marks": b.marks,
                        "max_marks": b.max_marks, "feedback": b.feedback} for b in attempt.breakdown],
         # The method is explained but the key itself is not shown, so a repeat attempt still means something.

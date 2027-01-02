@@ -5,7 +5,7 @@ const compact = new Intl.NumberFormat("en-IN", { notation: "compact", maximumFra
 export function number(value, unit = "") {
   if (value === null || value === undefined) return "–";
   if (typeof value !== "number") return String(value);
-  const text = (Math.abs(value) >= 1000 ? whole : precise).format(Math.abs(value));
+  const text = (Math.abs(value) >= 100 ? whole : precise).format(Math.abs(value));
   const sign = value < 0 ? "−" : "";
   if (unit === "₹") return `${sign}₹${text}`;
   if (unit === "%") return `${sign}${text}%`;
